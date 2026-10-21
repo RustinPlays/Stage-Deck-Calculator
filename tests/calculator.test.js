@@ -366,3 +366,13 @@ test('an empty stage requires no skirts even in open-back mode', () => {
     skirtSpareMm: 0
   });
 });
+
+ test('Euro decks always use four legs including imported six-leg layouts', () => {
+  for (const type of ['1000x2000','2000x500']) {
+    const deckType = Model.DECK_TYPES.find(t => t.id === type);
+    const deck = {id:'euro',type,width:deckType.width,height:deckType.height,x:0,y:0,legs:6};
+    const normalized = Model.normalizeCalculator({decks:[deck]});
+    assert.equal(normalized.decks[0].legs,4);
+    assert.equal(Model.calculateMaterials({decks:[deck]}).legCount,4);
+  }
+});

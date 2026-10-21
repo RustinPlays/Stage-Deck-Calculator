@@ -260,7 +260,7 @@
       type: type.id,
       width: type.width,
       height: type.height,
-      legs: type.legs ?? (type.id === '1200x1200' ? 4 : 6)
+      legs: type.legs ?? (['1200x1200', '1000x2000', '2000x500'].includes(type.id) ? 4 : 6)
     };
     calculator.decks.push(deck);
     setSelectedDeckIds([deck.id]);
@@ -337,7 +337,7 @@
         width: vertical && type.width !== type.height ? type.height : type.width,
         height: vertical && type.width !== type.height ? type.width : type.height
       });
-      if (type.id === '1200x1200') deck.legs = 4;
+      if (['1200x1200', '1000x2000', '2000x500'].includes(type.id)) deck.legs = 4;
     });
     commit();
   }
@@ -346,7 +346,7 @@
     const selectedDecks = getSelectedDecks();
     if (!selectedDecks.length) return;
     selectedDecks.forEach(deck => {
-      deck.legs = deck.type === '1200x1200' || Number(legCount) === 4 ? 4 : 6;
+      deck.legs = ['1200x1200', '1000x2000', '2000x500'].includes(deck.type) || Number(legCount) === 4 ? 4 : 6;
     });
     commit();
   }
@@ -447,7 +447,7 @@
       return;
     }
     if (button.dataset.stageAction === 'legs') {
-      deck.legs = deck.type === '1200x1200' || Number(button.dataset.legs) === 4 ? 4 : 6;
+      deck.legs = ['1200x1200', '1000x2000', '2000x500'].includes(deck.type) || Number(button.dataset.legs) === 4 ? 4 : 6;
       setSelectedDeckIds([id]);
       commit();
       return;
@@ -1193,9 +1193,9 @@
           <button class="rotate-edge-handle bottom-right" data-stage-action="rotate-edge" data-deck-id="${deck.id}" type="button" title="Drag outside the corner to rotate around the selection center (90° steps); click to rotate right" aria-label="Rotate deck ${index + 1} around its center"></button>
           <button class="rotate-edge-handle bottom-left" data-stage-action="rotate-edge" data-deck-id="${deck.id}" type="button" title="Drag outside the corner to rotate around the selection center (90° steps); click to rotate right" aria-label="Rotate deck ${index + 1} around its center"></button>
         </div>` : ''}
-        <div class="leg-toggle${deck.type === '1200x1200' ? ' square-only' : ''}" aria-label="Leg count for deck ${index + 1}">
+        <div class="leg-toggle${['1200x1200', '1000x2000', '2000x500'].includes(deck.type) ? ' square-only' : ''}" aria-label="Leg count for deck ${index + 1}">
           <button class="${deck.legs === 4 ? 'active' : ''}" data-stage-action="legs" data-deck-id="${deck.id}" data-legs="4" type="button" aria-pressed="${deck.legs === 4}">4</button>
-          ${deck.type === '1200x1200' ? '' : `<button class="${deck.legs === 6 ? 'active' : ''}" data-stage-action="legs" data-deck-id="${deck.id}" data-legs="6" type="button" aria-pressed="${deck.legs === 6}">6</button>`}
+          ${['1200x1200', '1000x2000', '2000x500'].includes(deck.type) ? '' : `<button class="${deck.legs === 6 ? 'active' : ''}" data-stage-action="legs" data-deck-id="${deck.id}" data-legs="6" type="button" aria-pressed="${deck.legs === 6}">6</button>`}
         </div>
       </div>`;
     }).join('');
@@ -1257,7 +1257,7 @@
       const active = selectedDecks.length > 0 && selectedDecks.every(deck => Number(button.dataset.selectedDeckLegs) === deck.legs);
       const isSixLegOption = Number(button.dataset.selectedDeckLegs) === 6;
       const onlyFixedFourLegDecks = selectedDecks.length > 0
-        && selectedDecks.every(deck => deck.type === '1200x1200');
+        && selectedDecks.some(deck => ['1200x1200', '1000x2000', '2000x500'].includes(deck.type));
       button.disabled = !selectedDecks.length || (isSixLegOption && onlyFixedFourLegDecks);
       button.setAttribute('aria-pressed', String(active));
     });
@@ -1334,7 +1334,7 @@
     const selectedDecks = getSelectedDecks();
     const selectedIds = new Set(selectedDecks.map(deck => deck.id));
     const onlySquares = selectedDecks.length > 0
-      && selectedDecks.every(deck => deck.type === '1200x1200');
+      && selectedDecks.some(deck => ['1200x1200', '1000x2000', '2000x500'].includes(deck.type));
     const selectedType = selectedDecks.length > 0 && selectedDecks.every(deck => deck.type === selectedDecks[0].type)
       ? selectedDecks[0].type
       : null;

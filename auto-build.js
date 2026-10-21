@@ -68,7 +68,7 @@
     while(d>0){const item=best.dp[d];rows.push(item.strip);d=item.prev;}
     for(const strip of rows.reverse()){
       let x=0;
-      for(const p of strip.parts){decks.push({id:`auto-${decks.length+1}`,x:x*unit,y:y*unit,type:p.type,size:Math.max(p.w,p.h),width:p.w,height:p.h,legs:6});x+=p.w/unit;}
+      for(const p of strip.parts){decks.push({id:`auto-${decks.length+1}`,x:x*unit,y:y*unit,type:p.type,size:Math.max(p.w,p.h),width:p.w,height:p.h,legs:system==='euro'?4:6});x+=p.w/unit;}
       y+=strip.height;
     }
     return {decks,width:best.width*unit,depth:best.depth*unit};

@@ -35,8 +35,8 @@ test('deck pieces retain inline leg and rotate controls', () => {
   assert.match(app, /data-stage-action="legs"/);
   assert.match(app, /class="rotate-edge-handle top-left"/);
   assert.match(css, /\.leg-toggle button\.active\s*\{[^}]*var\(--accent\)/s);
-  assert.match(app, /deck\.type === '1200x1200' \? '' : `<button/);
-  assert.match(app, /deck\.type === '1200x1200' \|\| Number\(legCount\) === 4/);
+  assert.match(app, /\['1200x1200', '1000x2000', '2000x500'\]\.includes\(deck\.type\) \? '' : `<button/);
+  assert.match(app, /\['1200x1200', '1000x2000', '2000x500'\]\.includes\(deck\.type\) \|\| Number\(legCount\) === 4/);
 });
 
 test('skirt display follows exposed edges and the canvas uses one grid', () => {

@@ -124,7 +124,7 @@
       if (!id) id = uid();
       if (ids.has(id)) id = uid();
       ids.add(id);
-      const legs = type.id === '1200x1200' || Number(deck?.legs) === 4 ? 4 : 6;
+      const legs = ['1200x1200', '1000x2000', '2000x500'].includes(type.id) || Number(deck?.legs) === 4 ? 4 : 6;
       decks.push({ id, x, y, size, type: type.id, width, height, legs });
     });
 
@@ -467,7 +467,7 @@
     calculator.decks.forEach(deck => {
       const { x, y, width, height } = deck;
       const type = getDeckType(deck);
-      const legs = type?.id === '1200x1200' ? 4 : deck.legs;
+      const legs = type && ['1200x1200', '1000x2000', '2000x500'].includes(type.id) ? 4 : deck.legs;
       [[x, y], [x + width, y], [x, y + height], [x + width, y + height]]
         .forEach(([supportX, supportY]) => addSupport(supportX, supportY));
 
