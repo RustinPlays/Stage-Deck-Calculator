@@ -149,6 +149,118 @@
     }
   }
 
+
+  // Prep suggestions added without changing the original layout or app files.
+  function getPrepDeckType(deck) {
+    return Model.DECK_TYPES.find(type => type.id === deck.type)
+      || Model.DECK_TYPES.find(type => (type.width === deck.width && type.height === deck.height)
+        || (type.width === deck.height && type.height === deck.width));
+  }
+  // Packing estimates only: use the actual stage system's approved hardware.
+  function calculatePrepAccessories(decks, backOpen = false) {
+    const isEuro = deck => ['1000x2000', '2000x500'].includes(getPrepDeckType(deck)?.id);
+    const euro = decks.filter(isEuro);
+    const av = decks.filter(deck => getPrepDeckType(deck) && !isEuro(deck));
+    let euroClamps = 0;
+    const overlap = (a, b, c, d) => Math.min(b, d) - Math.max(a, c);
+    for (let i = 0; i < euro.length; i++) {
+      const a = euro[i];
+      for (let j = i + 1; j < euro.length; j++) {
+        const b = euro[j];
+        const vertical = (a.x + a.width === b.x || b.x + b.width === a.x)
+          && overlap(a.y, a.y + a.height, b.y, b.y + b.height) > 0;
+        const horizontal = (a.y + a.height === b.y || b.y + b.height === a.y)
+          && overlap(a.x, a.x + a.width, b.x, b.x + b.width) > 0;
+        if (vertical || horizontal) euroClamps++;
+      }
+    }
+    // Intersect skirt coverage with EURO deck edges, merging touching runs on
+    // the same straight edge; never combine across a corner or a gap.
+    const runs = new Map();
+    for (const edge of Model.getSkirtEdges(decks, backOpen)) {
+      const horizontal = edge.orientation === 'horizontal';
+      const fixed = horizontal ? edge.y1 : edge.x1;
+      const start = horizontal ? edge.x1 : edge.y1;
+      const end = horizontal ? edge.x2 : edge.y2;
+      for (const deck of euro) {
+        const dFixed = horizontal ? deck.y : deck.x;
+        const dSize = horizontal ? deck.height : deck.width;
+        if (fixed !== dFixed && fixed !== dFixed + dSize) continue;
+        const dStart = horizontal ? deck.x : deck.y;
+        const dEnd = dStart + (horizontal ? deck.width : deck.height);
+        const lo = Math.max(start, dStart), hi = Math.min(end, dEnd);
+        if (hi <= lo) continue;
+        const key = `${edge.orientation}:${fixed}:${fixed === dFixed ? "start" : "end"}`;
+        if (!runs.has(key)) runs.set(key, []);
+        runs.get(key).push([lo, hi]);
+      }
+    }
+    let skirtBars2m = 0, skirtBars1m = 0;
+    const addRun = (start, end) => {
+      const length = end - start;
+      const fullBars = Math.floor(length / 2000);
+      skirtBars2m += fullBars;
+      skirtBars1m += Math.ceil((length - fullBars * 2000) / 1000);
+    };
+    for (const intervals of runs.values()) {
+      intervals.sort((a, b) => a[0] - b[0]);
+      let [start, end] = intervals[0];
+      for (const [lo, hi] of intervals.slice(1)) {
+        if (lo <= end) end = Math.max(end, hi);
+        else { addRun(start, end); start = lo; end = hi; }
+      }
+      addRun(start, end);
+    }
+    const prepRows = [];
+    if (av.length) prepRows.push(['AV bolt kit (suggested)', 'Bring']);
+    if (euro.length) prepRows.push(
+      ['EURO clamps (suggested)', euroClamps],
+      ['2 m skirt bars (suggested)', skirtBars2m],
+      ['1 m skirt bars (suggested)', skirtBars1m]
+    );
+    return { euroClamps, skirtBars2m, skirtBars1m, prepRows };
+  }
+
+
+  const prepSection = document.createElement('div');
+  prepSection.id = 'stagePrepSuggestions';
+  prepSection.hidden = true;
+  prepSection.innerHTML = `<h3 style="font-size:13px;margin:12px 0 6px">Prep suggestions</h3>
+    <dl class="stage-measurements" aria-label="Suggested prep accessories"></dl>
+    <p class="carpet-roll-note">One clamp per EURO-to-EURO edge join. Skirt bars follow exposed EURO edges and back returns. Check short-edge fit and approved joining hardware; take spares.</p>`;
+  const materialSummary = document.querySelector('#materialsPopover .material-summary');
+  if (materialSummary) {
+    const anchor = materialSummary.querySelector('.carpet-roll-note');
+    materialSummary.insertBefore(prepSection, anchor || null);
+  }
+  let previousPrepRows = null;
+  function updatePrepBox(rows) {
+    const key = JSON.stringify(rows);
+    if (key === previousPrepRows) return;
+    previousPrepRows = key;
+    prepSection.hidden = rows.length === 0;
+    prepSection.querySelector('dl').replaceChildren(...rows.map(([label, value]) => {
+      const row = document.createElement('div');
+      const dt = document.createElement('dt');
+      const dd = document.createElement('dd');
+      dt.textContent = label;
+      dd.textContent = String(value);
+      row.append(dt, dd);
+      return row;
+    }));
+  }
+  // The app and the clean PNG exporter share this mutable model object.
+  // Keep original totals intact; extend each calculation with prep estimates.
+  const originalCalculateMaterials = Model.calculateMaterials;
+  Model.calculateMaterials = function (layout) {
+    const materials = originalCalculateMaterials.call(Model, layout);
+    const prep = calculatePrepAccessories(layout.decks, layout.skirtBackOpen === true);
+    updatePrepBox(prep.prepRows);
+    return { ...materials, ...prep };
+  };
+  const initialPrep = readLayout();
+  updatePrepBox(calculatePrepAccessories(initialPrep.decks, initialPrep.skirtBackOpen === true).prepRows);
+
   function shortSize(deck) {
     const number = value => (value / 1000).toFixed(2).replace(/\.?0+$/, '');
     return `${number(deck.width)}×${number(deck.height)}`;
@@ -421,10 +533,11 @@
       ].filter(([,count]) => Number(count) > 0),
       ...(materials.fourCount && materials.sixCount ? [
         ['4-leg decks', materials.fourCount], ['6-leg decks', materials.sixCount]
-      ] : [])
+      ] : []),
+      ...materials.prepRows
     ];
     const rowStart = right.y + 260;
-    const rowSpacing = Math.min(44, Math.max(28, (right.h - 305) / Math.max(1, rows.length)));
+    const rowSpacing = Math.min(44, (right.h - 305) / Math.max(1, rows.length));
     rows.forEach(([label, value], i) => {
       const y = rowStart + i * rowSpacing;
       ctx.fillStyle = '#5f7690'; ctx.textAlign = 'left';
@@ -437,7 +550,7 @@
     });
     ctx.textAlign = 'left'; ctx.fillStyle = '#607992';
     ctx.font = '17px "Segoe UI", Arial, sans-serif';
-    ctx.fillText('Red dashed line = stage skirting. Take extras as spares.', 65, 1030);
+    ctx.fillText('Red dashed line = skirting. Prep quantities are suggestions; check bar fit and approved joins. Take spares.', 65, 1030, 1790);
     ctx.font = '15px "Segoe UI", Arial, sans-serif';
     ctx.fillText(`PNG view: ${exportMode} · Stage Deck Calculator`, 65, 1050);
 
